@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { analyzePrescription } from './services/api'
+import { analyzePrescription, verifyMedicine } from './services/api'
 import './App.css'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -9,17 +9,34 @@ function App() {
   const [previewUrl, setPreviewUrl] = useState('')
   const [error, setError] = useState('')
   const [analysisResult, setAnalysisResult] = useState(null)
+  const [medicineFile, setMedicineFile] = useState(null)
+  const [medicinePreviewUrl, setMedicinePreviewUrl] = useState('')
+  const [verificationResult, setVerificationResult] = useState(null)
+  const [verificationError, setVerificationError] = useState('')
+  const [isVerifying, setIsVerifying] = useState(false)
   const [screen, setScreen] = useState('home')
   const cameraInputRef = useRef(null)
   const galleryInputRef = useRef(null)
+  const medicineCameraInputRef = useRef(null)
+  const medicineGalleryInputRef = useRef(null)
+
+  const getStatusClassName = (status) => {
+    if (status === 'Likely match') return 'status-green'
+    if (status === 'Possible mismatch') return 'status-red'
+    return 'status-amber'
+  }
 
   useEffect(() => {
     return () => {
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl)
       }
+
+      if (medicinePreviewUrl) {
+        URL.revokeObjectURL(medicinePreviewUrl)
+      }
     }
-  }, [previewUrl])
+  }, [previewUrl, medicinePreviewUrl])
 
   const clearSelectedImage = () => {
     setSelectedFile(null)
@@ -37,6 +54,26 @@ function App() {
 
     if (galleryInputRef.current) {
       galleryInputRef.current.value = ''
+    }
+  }
+
+  const clearMedicineImage = () => {
+    setMedicineFile(null)
+    setVerificationError('')
+    setVerificationResult(null)
+    setMedicinePreviewUrl((currentUrl) => {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl)
+      }
+      return ''
+    })
+
+    if (medicineCameraInputRef.current) {
+      medicineCameraInputRef.current.value = ''
+    }
+
+    if (medicineGalleryInputRef.current) {
+      medicineGalleryInputRef.current.value = ''
     }
   }
 
@@ -93,8 +130,76 @@ function App() {
 
   const handleScanAnother = () => {
     clearSelectedImage()
+    clearMedicineImage()
     setAnalysisResult(null)
+    setVerificationResult(null)
     setScreen('home')
+  }
+
+  const handleMedicineSelection = (event) => {
+    const file = event.target.files?.[0]
+
+    if (!file) {
+      setVerificationError('No medicine image selected.')
+      return
+    }
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!allowedTypes.includes(file.type)) {
+      setVerificationError('Unsupported file type. Please upload a JPG, PNG, or WebP image.')
+      event.target.value = ''
+      return
+    }
+
+    if (selectedFile && medicineFile && selectedFile.size + medicineFile.size > MAX_FILE_SIZE) {
+      setVerificationError('The combined image size exceeds 4 MB. Please choose smaller images.')
+      event.target.value = ''
+      return
+    }
+
+    if (selectedFile && file.size + selectedFile.size > MAX_FILE_SIZE) {
+      setVerificationError('The combined image size exceeds 4 MB. Please choose smaller images.')
+      event.target.value = ''
+      return
+    }
+
+    setVerificationError('')
+    setMedicineFile(file)
+    setMedicinePreviewUrl((currentUrl) => {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl)
+      }
+      return URL.createObjectURL(file)
+    })
+    event.target.value = ''
+  }
+
+  const handleVerification = async () => {
+    if (!selectedFile || !medicineFile) {
+      setVerificationError('Please select both the prescription image and the medicine package image.')
+      return
+    }
+
+    const combinedSize = selectedFile.size + medicineFile.size
+    if (combinedSize > MAX_FILE_SIZE) {
+      setVerificationError('The combined image size exceeds 4 MB. Please choose smaller images.')
+      return
+    }
+
+    setVerificationError('')
+    setIsVerifying(true)
+
+    try {
+      const result = await verifyMedicine(selectedFile, medicineFile)
+      setVerificationResult(result)
+    } catch (verificationErrorObject) {
+      setVerificationError(
+        verificationErrorObject.message || 'Unable to compare the medicine package with the prescription.',
+      )
+      setVerificationResult(null)
+    } finally {
+      setIsVerifying(false)
+    }
   }
 
   return (
@@ -250,6 +355,126 @@ function App() {
                   <span className="value">
                     {analysisResult.disclaimer ||
                       'MedDecode does not diagnose, change prescriptions, or independently recommend medicine substitution.'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="verification-panel">
+              <h3>Verify your medicine</h3>
+              <p className="verification-copy">
+                Please capture a clear image of the medicine package so the name and strength are visible.
+              </p>
+
+              <div className="upload-grid verification-grid">
+                <label className="upload-button primary-button">
+                  <span>Take package photo</span>
+                  <input
+                    ref={medicineCameraInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handleMedicineSelection}
+                  />
+                </label>
+
+                <label className="upload-button secondary-button">
+                  <span>Choose package</span>
+                  <input
+                    ref={medicineGalleryInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleMedicineSelection}
+                  />
+                </label>
+              </div>
+
+              {verificationError && <p className="error-message">{verificationError}</p>}
+
+              {medicineFile && medicinePreviewUrl && (
+                <div className="preview-panel">
+                  <img src={medicinePreviewUrl} alt="Selected medicine package preview" className="preview-image" />
+
+                  <div className="file-row">
+                    <div>
+                      <p className="file-label">Medicine package</p>
+                      <p className="file-name">{medicineFile.name}</p>
+                    </div>
+
+                    <button type="button" className="ghost-button" onClick={clearMedicineImage}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="primary-action"
+                onClick={handleVerification}
+                disabled={!selectedFile || !medicineFile || isVerifying}
+              >
+                {isVerifying ? 'Comparing…' : 'Compare with prescription'}
+              </button>
+            </div>
+
+            {verificationResult && (
+              <div className="verification-result">
+                <h3>Package comparison</h3>
+
+                <div className="result-row">
+                  <span className="label">Prescription</span>
+                  <span className="value">
+                    {verificationResult.prescription?.medicineName || 'Not stated'} ·{' '}
+                    {verificationResult.prescription?.strength || 'Not stated'}
+                  </span>
+                </div>
+                <div className="result-row">
+                  <span className="label">Package</span>
+                  <span className="value">
+                    {verificationResult.package?.brandName || 'Not stated'} ·{' '}
+                    {verificationResult.package?.strength || 'Not stated'}
+                  </span>
+                </div>
+                <div className={`status-pill ${getStatusClassName(verificationResult.comparison?.overallStatus)}`}>
+                  {verificationResult.comparison?.overallStatus || 'Unable to verify'}
+                </div>
+
+                <div className="comparison-grid">
+                  <div className="result-row">
+                    <span className="label">Name</span>
+                    <span className="value">{verificationResult.comparison?.nameStatus || 'Unable to verify'}</span>
+                  </div>
+                  <div className="result-row">
+                    <span className="label">Strength</span>
+                    <span className="value">{verificationResult.comparison?.strengthStatus || 'Unable to verify'}</span>
+                  </div>
+                  <div className="result-row">
+                    <span className="label">Dosage form</span>
+                    <span className="value">{verificationResult.comparison?.dosageFormStatus || 'Unable to verify'}</span>
+                  </div>
+                </div>
+
+                <div className="result-row">
+                  <span className="label">Confidence</span>
+                  <span className="value">
+                    {Math.round((Number(verificationResult.comparison?.confidence) || 0) * 100)}%
+                  </span>
+                </div>
+
+                {Array.isArray(verificationResult.comparison?.reasons) &&
+                  verificationResult.comparison.reasons.length > 0 && (
+                    <div className="result-row">
+                      <span className="label">Reasons</span>
+                      <span className="value">{verificationResult.comparison.reasons.join(' ')}</span>
+                    </div>
+                  )}
+
+                <div className="result-row disclaimer-row">
+                  <span className="label">Disclaimer</span>
+                  <span className="value">
+                    {verificationResult.disclaimer ||
+                      'This comparison is only a visual check of the labels shown in the uploaded images. It does not diagnose, change prescriptions, or independently recommend medicine substitution. Please confirm any medication decision with a doctor or pharmacist before taking or changing medicine.'}
                   </span>
                 </div>
               </div>

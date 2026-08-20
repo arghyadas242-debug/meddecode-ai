@@ -301,6 +301,62 @@
   color: #0a2d45;
 }
 
+.verification-panel,
+.verification-result {
+  margin-top: 1rem;
+  border-top: 1px solid rgba(12, 54, 73, 0.08);
+  padding-top: 1rem;
+}
+
+.verification-panel h3,
+.verification-result h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.verification-copy {
+  margin: 0 0 0.8rem;
+  color: #486879;
+}
+
+.verification-grid {
+  margin-top: 0.5rem;
+}
+
+.comparison-grid {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 0.5rem 0.8rem;
+  font-weight: 800;
+  margin: 0.25rem 0 0.8rem;
+}
+
+.status-green {
+  background: rgba(20, 158, 137, 0.12);
+  color: #0b6d5d;
+  border: 1px solid rgba(20, 158, 137, 0.25);
+}
+
+.status-red {
+  background: rgba(190, 58, 58, 0.08);
+  color: #a33535;
+  border: 1px solid rgba(190, 58, 58, 0.2);
+}
+
+.status-amber {
+  background: rgba(194, 140, 21, 0.1);
+  color: #8f6700;
+  border: 1px solid rgba(194, 140, 21, 0.2);
+}
+
 @media (min-width: 768px) {
   .app-shell {
     width: min(100%, 500px);
