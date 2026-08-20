@@ -213,29 +213,33 @@ function App() {
               <div className="result-summary">
                 <div className="result-row">
                   <span className="label">Medicine</span>
-                  <span className="value">{analysisResult.detectedMedicine}</span>
+                  <span className="value">{analysisResult.detectedMedicine || 'Not available'}</span>
                 </div>
                 <div className="result-row">
                   <span className="label">Generic</span>
-                  <span className="value">{analysisResult.genericName}</span>
+                  <span className="value">{analysisResult.genericName || 'Not stated'}</span>
                 </div>
                 <div className="result-row">
                   <span className="label">Instructions</span>
-                  <span className="value">{analysisResult.prescriptionInstruction}</span>
+                  <span className="value">
+                    {analysisResult.prescriptionInstruction || 'Instructions not available'}
+                  </span>
                 </div>
                 <div className="result-row">
                   <span className="label">Timing</span>
-                  <span className="value">{analysisResult.timing}</span>
+                  <span className="value">{analysisResult.timing || 'Not stated'}</span>
                 </div>
                 <div className="result-row">
                   <span className="label">Match</span>
-                  <span className="value">{analysisResult.medicineMatch}</span>
+                  <span className="value">{analysisResult.medicineMatch || 'Unclear'}</span>
                 </div>
                 <div className="result-row">
                   <span className="label">Confidence</span>
-                  <span className="value">{analysisResult.confidence}%</span>
+                  <span className="value">
+                    {Math.round((Number(analysisResult.confidence) || 0) * 100)}%
+                  </span>
                 </div>
-                {analysisResult.warnings?.length > 0 && (
+                {(Array.isArray(analysisResult.warnings) && analysisResult.warnings.length > 0) && (
                   <div className="result-row">
                     <span className="label">Warnings</span>
                     <span className="value">{analysisResult.warnings.join(' ')}</span>
@@ -243,7 +247,10 @@ function App() {
                 )}
                 <div className="result-row disclaimer-row">
                   <span className="label">Disclaimer</span>
-                  <span className="value">{analysisResult.disclaimer}</span>
+                  <span className="value">
+                    {analysisResult.disclaimer ||
+                      'MedDecode does not diagnose, change prescriptions, or independently recommend medicine substitution.'}
+                  </span>
                 </div>
               </div>
             )}

@@ -18,5 +18,11 @@ export async function analyzePrescription(imageFile) {
     throw new Error(message)
   }
 
-  return payload
+  const result = payload?.result
+
+  if (!result || typeof result !== 'object') {
+    throw new Error('The server returned an invalid analysis result.')
+  }
+
+  return result
 }
